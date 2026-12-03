@@ -6,11 +6,11 @@
 \usage{
 OraCol(
   species_table = NULL,
-  oral_definition = c("HOMD", "eHOMD", "OES", "mBodyMap", "eHOMD_OES", "eHOMD_OES_oral",
-    "eHOMD_OES_oropharyngeal"),
+  oral_definition = c("HOMD", "eHOMD", "OES", "mBodyMap", "CORE", "Zhu", "HROM", "OGC",
+    "eHOMD_OES", "eHOMD_OES_oral", "eHOMD_OES_oropharyngeal"),
   taxa_are_rows = TRUE,
   detection_threshold = 0.001,
-  remove_no_oral = TRUE
+  remove_no_oral = FALSE
 )
 }
 \arguments{
@@ -18,9 +18,10 @@ OraCol(
 proportions or percentages). Row names are species names or NCBI taxonomy IDs;
 column names are sample names.}
 
-\item{oral_definition}{The oral database to use: \code{"HOMD"} (default), \code{"eHOMD"},
-\code{"OES"}, \code{"mBodyMap"}, or one of the combined eHOMD + OES databases: \code{"eHOMD_OES"},
-\code{"eHOMD_OES_oral"} or \code{"eHOMD_OES_oropharyngeal"}. See the section \strong{Oral definitions}.}
+\item{oral_definition}{The oral database to use: \code{"HOMD"} (default), \code{"eHOMD"}, \code{"OES"},
+\code{"mBodyMap"}, \code{"CORE"}, \code{"Zhu"}, \code{"HROM"}, \code{"OGC"}, or one of the combined eHOMD + OES
+databases: \code{"eHOMD_OES"}, \code{"eHOMD_OES_oral"} or \code{"eHOMD_OES_oropharyngeal"}. See the
+section \strong{Oral definitions}.}
 
 \item{taxa_are_rows}{\code{TRUE} (default) if species are rows and samples are columns.
 Use \code{FALSE} if it is the other way round.}
@@ -29,44 +30,49 @@ Use \code{FALSE} if it is the other way round.}
 detected in the sample. The default \code{0.001} means 0.001\%. Must be above 0, because half
 of it is also the pseudocount for the CLR values.}
 
-\item{remove_no_oral}{\code{TRUE} (default) removes samples with no oral species detected
-from \code{Summary_table_samples}. They are listed in \code{no_oral_samples} instead. Use
-\code{FALSE} to keep them in \code{Summary_table_samples}.}
+\item{remove_no_oral}{\code{FALSE} (default) keeps samples with no oral species detected in
+\code{Summary_table_samples}. \code{TRUE} leaves them out. Either way, they are also listed in
+\code{no_oral_samples}.}
 }
 \value{
 A list with six elements:
 \itemize{
-\item \code{species_table_oral}: relative abundance (0 to 1) of the oral species in each sample.
-\item \code{species_table_oral_CLR}: CLR values of the oral species.
+\item \code{species_table_oral}: relative abundance (0 to 1) of the oral species in each sample,
+one row per species, named with its current NCBI name.
+\item \code{species_table_oral_CLR}: CLR values of the oral species, with the same rows.
 \item \code{Summary_table_species}: one row per oral species, sorted by prevalence.
 \item \code{Summary_table_samples}: one row per sample, with the oral relative abundance,
-richness and Shannon diversity. By default, samples with no oral species detected
-are left out.
-\item \code{matching}: every input species, its NCBI ID (\code{NA} if none was found) and whether it
-counted as oral.
+richness and Shannon diversity. With \code{remove_no_oral = TRUE}, samples with no oral
+species detected are left out.
+\item \code{matching}: every input row, its NCBI ID (\code{NA} if none was found), whether it counted
+as oral and, if so, its name in the results (\code{oral_name}).
 \item \code{no_oral_samples}: the samples with no oral species detected, with the same columns
 as \code{Summary_table_samples}. Empty if every sample has oral species.
 }
 }
 \description{
-Finds which species in a species table are oral bacteria, using one of seven oral
+Finds which species in a species table are oral bacteria, using one of eleven oral
 reference databases, and returns per-species and per-sample summaries: relative
 abundance, prevalence, centred log-ratio (CLR) values, richness and Shannon diversity.
 }
 \details{
-OraCol first take a Species table and convert it to relative abundance to apply its threshold.
-After removing all the species that are not detected, it will re-scale the table to add up to 1.
-
-The Detection are divided into 3 steps asking basic questions:
+OraCol works in five steps:
 \enumerate{
-\item Is the species detected in NCBI ID format
-\item Does its name matched with the Oral databases (old or new)
-\item Is it in OraCol's NCBI name list (\link{NCBI_lookup}), which was built once from NCBI so
-no internet connection is needed
+\item \strong{Species names to NCBI IDs.} Each row name is cleaned (lineage and \code{s__} prefix
+removed, underscores read as spaces, capitals and punctuation ignored) and looked up in
+OraCol's NCBI name list (\link{NCBI_lookup}), so no internet connection is needed. Row names
+that are only digits are read as NCBI IDs already. Rows that get the same NCBI ID, such
+as \code{Streptococcus_mitis} and \verb{Streptococcus mitis}, or an old and a new name of one
+species, are added together so the species is counted once.
+\item \strong{Compare with the oral database.} A species is oral when its NCBI ID is in the
+chosen oral database (\link{Oral_db}). A name that is not in \link{NCBI_lookup} gets no ID and
+counts as not oral.
+\item \strong{Relative abundance.} Each sample is converted to relative abundance. Values below
+\code{detection_threshold} are set to 0, and the sample is rescaled to add up to 1 again.
+\item \strong{Oral species only.} The oral species are kept and named with their current NCBI
+name from the oral database (its \code{Taxa} column), whatever name or ID the input used.
+\item \strong{Summaries} per species and per sample (see \strong{Value}).
 }
-
-With these steps, the aim is to convert the bacteria species name into ncbi id for easier comparison.
-A species counts as oral when its ID is in the chosen oral database.
 
 CLR values are calculated over the whole community and then subset to the oral
 species. Each sample is centred on the mean log relative abundance of its own 20 most
@@ -79,22 +85,30 @@ are in the table.
 
 In a sample with no oral species detected, every oral species gets the same small
 negative CLR value. That value comes only from the non-oral species, so it carries
-no oral signal. For this reason such samples are left out of \code{Summary_table_samples}
-by default (see \code{remove_no_oral}). They stay in \code{species_table_oral},
-\code{species_table_oral_CLR} and the prevalence values in \code{Summary_table_species}.
+no oral signal. Such samples are listed in \code{no_oral_samples}, and \code{remove_no_oral = TRUE}
+also leaves them out of \code{Summary_table_samples}. They always stay in
+\code{species_table_oral}, \code{species_table_oral_CLR} and the prevalence values in
+\code{Summary_table_species}.
 }
 \section{Oral definitions}{
 
 \itemize{
-\item \code{"HOMD"}: Human Oral Microbiome Database (Chen et al. 2010). 340 taxa.
+\item \code{"HOMD"}: Human Oral Microbiome Database (Chen et al. 2010). 300 species.
 \item \code{"eHOMD"}: expanded HOMD, which adds nasal and upper-airway taxa (Escapa et al. 2018).
-404 taxa.
-\item \code{"OES"}: Oral Enrichment Score at 1\% (Manghi 2025). 305 taxa.
-\item \code{"mBodyMap"}: mBodyMap, oral sites of healthy people only (Jin et al. 2022). 351 taxa.
-\item \code{"eHOMD_OES"}: eHOMD and OES combined. 525 taxa.
-\item \code{"eHOMD_OES_oral"}: \code{eHOMD_OES} for mainly oral microbes. 504 taxa, remove 21 generalists.
-\item \code{"eHOMD_OES_oropharyngeal"}: \code{eHOMD_OES} for microbes of the mouth and nasal passages. 517 taxa,
-remove 8 gut specific generalists.
+380 species.
+\item \code{"OES"}: Oral Enrichment Score at 1\% (Manghi 2025). 305 species.
+\item \code{"mBodyMap"}: mBodyMap, oral sites of healthy people only (Jin et al. 2022). 349 species.
+\item \code{"CORE"}: curated 16S database of the core oral microbiome (Griffen et al. 2011).
+366 species.
+\item \code{"Zhu"}: oral metagenome-assembled genomes (Zhu et al. 2022). 246 species.
+\item \code{"HROM"}: Human Reference Oral Microbiome genome catalogue (bioRxiv preprint, 2025).
+453 species.
+\item \code{"OGC"}: Oral Gene Catalog of 853 metagenomic species (hs_8.4_oral). 354 species.
+\item \code{"eHOMD_OES"}: eHOMD and OES combined. 497 species.
+\item \code{"eHOMD_OES_oral"}: \code{eHOMD_OES} for mainly oral microbes. 476 species, removes 21
+generalists.
+\item \code{"eHOMD_OES_oropharyngeal"}: \code{eHOMD_OES} for microbes of the mouth and nasal passages.
+489 species, removes 8 gut-specific generalists.
 }
 
 \link{Oral_db} gives more details on each database and how the combined ones were built.

@@ -33,12 +33,15 @@ data("Oral_db", package = "OraCol")
 data("NCBI_lookup", package = "OraCol")
 
 # The oral definitions OraCol() offers (its oral_definition choices).
-definitions <- c("HOMD", "eHOMD", "OES", "mBodyMap",
+definitions <- c("HOMD", "eHOMD", "OES", "mBodyMap", "CORE", "Zhu", "HROM", "OGC",
                  "eHOMD_OES", "eHOMD_OES_oral", "eHOMD_OES_oropharyngeal")
-check("Oral_db has the seven oral definitions",
+check("Oral_db has the eleven oral definitions",
       all(definitions %in% names(Oral_db)))
-check("every oral database has the columns OraCol() uses: ncbi_id, name, new_name, old_names",
-      all(sapply(Oral_db, function(d) all(c("ncbi_id", "name", "new_name", "old_names") %in% names(d)))))
+check("every oral database has the columns OraCol() uses: NCBI_ID, Taxa",
+      all(sapply(Oral_db, function(d) all(c("NCBI_ID", "Taxa") %in% names(d)))))
+# OraCol() names each oral species with its Taxa, so a database needs one row per ID and name.
+check("every oral database has each NCBI ID and each name only once",
+      all(sapply(Oral_db, function(d) !anyDuplicated(d$NCBI_ID) && !anyDuplicated(d$Taxa))))
 check("NCBI_lookup has the columns OraCol() uses: name, ncbi_id",
       all(c("name", "ncbi_id") %in% names(NCBI_lookup)))
 
@@ -49,7 +52,7 @@ if (failed > 0)
 ###################### 2. Calculations checked against hand-worked answers ###################
 cat("\n== 2. Calculations ==\n")
 # Toy table: 4 species x 3 samples. matrix() fills one column (= one sample) at a time.
-# Species 1-2 are oral in every database; species 3-4 are not oral in HOMD (the default).
+# Species 1-2 are oral in HOMD (the default); species 3-4 are not.
 toy <- matrix(c(10,  30,  60,   0,     # S1, total 100
                 25,  25,  25,  25,     # S2, total 100
                  0, 100,   0, 100),    # S3, total 200
@@ -79,8 +82,9 @@ check("oral and total Shannon diversity",
         same(smp$Total_shannon, c(-(0.1 * log(0.1) + 0.3 * log(0.3) + 0.6 * log(0.6)), log(4), log(2))))
 
 # Rothia: 0.30, 0.25, 0.50 (3 of 3 samples). S. mitis: 0.10, 0.25, 0 (2 of 3), so Rothia is first.
+# Oral species are named with their NCBI name from the oral database (spaces, not underscores).
 check("species summary: order, prevalence and samples detected",
-      identical(spp$Species, c("Rothia_mucilaginosa", "Streptococcus_mitis")) &&
+      identical(spp$Species, c("Rothia mucilaginosa", "Streptococcus mitis")) &&
         same(spp$Prevalence, c(1, 2 / 3)) && same(spp$N_samples_detected, c(3, 2)))
 check("species summary: mean, median, sum and SD of relative abundance",
       same(spp$Mean_RA, c(0.35, 0.35 / 3)) && same(spp$Median_RA, c(0.30, 0.10)) &&
@@ -95,7 +99,7 @@ clr <- function(x) log(x + pc) - mean(log(x[x > 0] + pc))
 expected_clr <- cbind(S1 = clr(c(0.10, 0.30, 0.60, 0))[1:2],
                       S2 = clr(c(0.25, 0.25, 0.25, 0.25))[1:2],    # all equal, so 0
                       S3 = clr(c(0, 0.50, 0, 0.50))[1:2])
-rownames(expected_clr) <- c("Streptococcus_mitis", "Rothia_mucilaginosa")
+rownames(expected_clr) <- c("Streptococcus mitis", "Rothia mucilaginosa")
 check("CLR values (whole-community CLR, then the oral rows)",
       same(res$species_table_oral_CLR, expected_clr))
 check("oral CLR sum and mean per sample, and mean CLR per species",
@@ -114,7 +118,7 @@ big <- matrix(c(25, 1, 24:2), ncol = 1,
 ra_big <- big[, 1] / sum(big)
 centre <- mean(log(sort(ra_big, decreasing = TRUE)[1:20] + pc))
 check("with more than 20 species detected, the centre uses the 20 most abundant",
-      same(run(big)$species_table_oral_CLR[, 1], log(ra_big[1:2] + pc) - centre))
+      same(unname(run(big)$species_table_oral_CLR[, 1]), unname(log(ra_big[1:2] + pc) - centre)))
 
 
 ###################### 3. Input formats and errors ###########################################
@@ -170,15 +174,15 @@ check("a threshold that removes everything -> error", grepl("nothing left", erro
 
 ###################### 5. Name matching ######################################################
 cat("\n== 5. Name matching ==\n")
-# NCBI IDs of the 4 toy species. 28037 and 43675 come from the oral database; 820 and 853 are
-# not oral in HOMD, so they come from OraCol's NCBI name list (NCBI_lookup).
+# NCBI IDs of the 4 toy species. Every name gets its ID from OraCol's NCBI name list
+# (NCBI_lookup); the IDs are then compared with the oral database.
 toy_ids <- c("28037", "43675", "820", "853")
 ids_for <- function(names, definition = "HOMD") {
   m <- toy
   rownames(m) <- names
   run(m, oral_definition = definition)$matching
 }
-check("names from the oral database and from NCBI_lookup get their NCBI IDs",
+check("every name gets its NCBI ID from NCBI_lookup",
       identical(res$matching$NCBI_ID, toy_ids))
 check("spaces, s__ prefixes, full lineages and capital letters do not matter",
       identical(ids_for(c("Streptococcus mitis", "s__Rothia_mucilaginosa",
@@ -188,8 +192,11 @@ toy_as_ids <- toy
 rownames(toy_as_ids) <- toy_ids
 check("NCBI IDs as row names give the same results as species names",
       same(run(toy_as_ids)$Summary_table_samples, smp))
+check("oral species get their NCBI name in the results, whether the input used IDs or names",
+      identical(rownames(run(toy_as_ids)$species_table_oral), c("Streptococcus mitis", "Rothia mucilaginosa")) &&
+        identical(rownames(res$species_table_oral), c("Streptococcus mitis", "Rothia mucilaginosa")))
 
-# MetaPhlAn writes "Veillonella_sp_T11011_6"; the OES database writes "Veillonella sp. T11011-6".
+# MetaPhlAn writes "Veillonella_sp_T11011_6"; NCBI writes "Veillonella sp. T11011-6".
 check("punctuation does not matter (Veillonella_sp_T11011_6 is oral in OES)",
       ids_for(c("Veillonella_sp_T11011_6", rownames(toy)[2:4]), "OES")$is_oral[1])
 # Actinomyces odontolyticus is the old name of Schaalia odontolytica (1660), which is in HOMD.
@@ -200,27 +207,39 @@ unknown <- ids_for(c(rownames(toy)[1:3], "GGB1234_SGB5678"))
 check("a name in no list gets NCBI_ID NA and counts as not oral",
       is.na(unknown$NCBI_ID[4]) && !unknown$is_oral[4])
 
+# Two spellings of one species have the same NCBI ID, so their rows are added together.
+# S1 then has 10 + 10 = 20 S. mitis out of 110.
+dup     <- rbind(toy, "Streptococcus mitis" = c(10, 0, 0))
+res_dup <- run(dup)
+check("rows with the same NCBI ID are added together and the species is counted once",
+      identical(rownames(res_dup$species_table_oral), c("Streptococcus mitis", "Rothia mucilaginosa")) &&
+        same(unname(res_dup$species_table_oral["Streptococcus mitis", "S1"]), 20 / 110) &&
+        same(res_dup$Summary_table_samples$Oral_richness, c(2, 2, 1)) &&
+        same(res_dup$Summary_table_samples$Total_richness, c(3, 4, 2)))
+check("matching still lists both input rows, with the same NCBI ID",
+      nrow(res_dup$matching) == 5 && identical(res_dup$matching$NCBI_ID[c(1, 5)], c("28037", "28037")))
+
 
 ###################### 6. Samples with no oral species ######################################
 cat("\n== 6. Samples with no oral species ==\n")
 # S4 has only the two non-oral species, so it has no oral signal.
 toy_no_oral <- cbind(toy, S4 = c(0, 0, 50, 50))
-res_rm   <- run(toy_no_oral)
-res_keep <- run(toy_no_oral, remove_no_oral = FALSE)
+res_rm   <- run(toy_no_oral, remove_no_oral = TRUE)
+res_keep <- run(toy_no_oral)                         # default: remove_no_oral = FALSE
 
-check("by default S4 is removed from Summary_table_samples and listed in no_oral_samples",
+check("remove_no_oral = TRUE removes S4 from Summary_table_samples and lists it in no_oral_samples",
       identical(res_rm$Summary_table_samples$Sample, c("S1", "S2", "S3")) &&
         identical(res_rm$no_oral_samples$Sample, "S4") &&
         identical(names(res_rm$no_oral_samples), names(res_rm$Summary_table_samples)))
-check("the default prints a message saying how many samples were removed",
+check("remove_no_oral = TRUE prints a message saying how many samples were removed",
       any(grepl("1 sample\\(s\\) with no oral",
                 withCallingHandlers(
-                  { msgs <- character(0); OraCol::OraCol(toy_no_oral); msgs },
+                  { msgs <- character(0); OraCol::OraCol(toy_no_oral, remove_no_oral = TRUE); msgs },
                   message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") }))))
 check("S4 stays in the species tables, so prevalence still counts it",
       "S4" %in% colnames(res_rm$species_table_oral) &&
         same(res_rm$Summary_table_species$Prevalence, c(3 / 4, 2 / 4)))
-check("remove_no_oral = FALSE keeps S4 in Summary_table_samples and still lists it",
+check("by default (remove_no_oral = FALSE) S4 stays in Summary_table_samples and is still listed",
       identical(res_keep$Summary_table_samples$Sample, c("S1", "S2", "S3", "S4")) &&
         identical(res_keep$no_oral_samples$Sample, "S4"))
 check("no_oral_samples is empty when every sample has oral species",
@@ -242,9 +261,11 @@ check("Summary_table_samples has the expected columns, one row per sample",
 check("Summary_table_species has the expected columns",
       identical(names(spp), c("Species", "NCBI_ID", "Mean_RA", "Median_RA", "SD_RA", "Sum_RA",
                               "Prevalence", "N_samples_detected", "Mean_CLR", "Median_CLR")))
-check("matching has one row per input species, in input order",
-      identical(res$matching$input_name, rownames(toy)) &&
-        identical(res$matching$is_oral, c(TRUE, TRUE, FALSE, FALSE)))
+check("matching has one row per input species, in input order, with its oral name",
+      identical(names(res$matching), c("input_name", "NCBI_ID", "is_oral", "oral_name")) &&
+        identical(res$matching$input_name, rownames(toy)) &&
+        identical(res$matching$is_oral, c(TRUE, TRUE, FALSE, FALSE)) &&
+        identical(res$matching$oral_name, c("Streptococcus mitis", "Rothia mucilaginosa", NA, NA)))
 
 
 ###################### 8. Example data (inst/extdata/sampling_data.csv) #####################
@@ -259,6 +280,9 @@ check("every species gets an NCBI ID, except Ruminococcus bicirculans",
       all(res_ex$matching$input_name[is.na(res_ex$matching$NCBI_ID)] %in% "Ruminococcus_bicirculans"))
 check("oral share is between 0 and 1, and prevalence is sorted from high to low",
       all(ra_sum >= 0 & ra_sum <= 1) && all(diff(prev) <= 0))
+check("each oral species appears once, even where two input rows share its NCBI ID",
+      !anyDuplicated(rownames(res_ex$species_table_oral)) &&
+        nrow(res_ex$species_table_oral) == length(unique(res_ex$matching$NCBI_ID[res_ex$matching$is_oral])))
 for (definition in definitions)
   check(paste0("runs with oral_definition = \"", definition, "\" and finds oral species"),
         any(run(example, oral_definition = definition)$matching$is_oral))

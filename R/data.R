@@ -1,52 +1,82 @@
 #' Oral reference databases used by OraCol
 #'
-#' The seven oral definitions that [OraCol()] can use: four published oral databases
-#' (`HOMD`, `eHOMD`, `OES`, `mBodyMap`) and three that combine eHOMD and OES (`eHOMD_OES`,
-#' `eHOMD_OES_oral`, `eHOMD_OES_oropharyngeal`). Each one lists the taxa that the database
-#' considers oral. `HOMD` is the default.
+#' The eleven oral definitions that [OraCol()] can use: eight oral databases (`HOMD`,
+#' `eHOMD`, `OES`, `mBodyMap`, `CORE`, `Zhu`, `HROM`, `OGC`) and three that combine eHOMD and
+#' OES (`eHOMD_OES`, `eHOMD_OES_oral`, `eHOMD_OES_oropharyngeal`). Each one lists the
+#' species that the database considers oral, with their NCBI taxonomy IDs. Only species
+#' are kept: taxa that a database could only place at genus level or higher are left out.
+#' `HOMD` is the default.
 #'
-#' @format A named list of seven data frames (`OES`, `mBodyMap`, `HOMD`, `eHOMD`,
-#' `eHOMD_OES`, `eHOMD_OES_oropharyngeal`, `eHOMD_OES_oral`), each with one row per taxon
-#' and these columns:
-#' * `ncbi_id`: NCBI taxonomy ID.
-#' * `name`: scientific name.
-#' * `rank`: taxonomic rank, for example `species` or `genus`.
-#' * `Taxa`: the name with underscores instead of spaces.
-#' * `new_name`: the current NCBI scientific name of that ID.
-#' * `old_names`: earlier names of the same taxon, separated by `;`.
+#' @format A named list of eleven data frames, one per database, each with one row per
+#' species and these columns:
+#' * `Source_ID`: the database's own ID for the taxon (HMT number, 16S accession, SGB,
+#'   genome or MSP; `NA` if the database has none).
+#' * `NCBI_ID`: NCBI taxonomy ID. [OraCol()] calls a species oral when its NCBI ID is here.
+#' * `Taxa`: the current NCBI name of that ID. [OraCol()] uses it to name the oral species
+#'   in its results.
+#' * `Rank`: the NCBI rank, `species` or `species group`.
+#' * `NCBI_classification`: the NCBI lineage, written `d__;p__;c__;o__;f__;g__;s__`.
+#' * `Original_name`: the name the database itself used. When several of its names point to
+#'   the same NCBI species, they are all kept, separated by `;`.
 #'
 #' @details
 #' **HOMD**: Human Oral Microbiome Database (Chen et al. 2010)
 #'
-#' * DB size: 340 taxa
+#' * DB size: 300 species
 #' * Samples size: 33k 16S RNA clone
 #' * Sequencing method: Full length 16S
 #' * Species definition: 98.5% 16S identity
-#' * Status: Healthy and diseases
 #'
 #' **eHOMD**: expanded HOMD (Add Nasal) (Escapa et al. 2018)
 #'
-#' * DB size: 404 taxa
+#' * DB size: 380 species
 #' * Samples size: 44k 16S RNA clone
 #' * Sequencing method: Full length 16S
 #' * Species definition: 98.5% 16S identity
-#' * Status: Healthy and diseases
 #'
 #' **OES**: Oral Enrichment Score at 1% (Manghi, 2025)
 #'
-#' * DB size: 305 taxa
+#' * DB size: 305 species
 #' * Samples size: 857 metagenomic sample
 #' * Sequencing method: Shotgun
 #' * Species definition: 1% threshold prevalence
-#' * Status: Healthy and diseases
 #'
 #' **mBodyMap**: mBodyMap_Oral Healthy (Jin et al. 2022)
 #'
-#' * DB size: 351 taxa
+#' * DB size: 349 species
 #' * Samples size: 8077 samples
 #' * Sequencing method: 16S + Shotgun
 #' * Species definition: NCBI taxonomy (>=2 samples + 0.01% RA)
-#' * Status: Healthy
+#'
+#' **CORE**: phylogenetically curated 16S database of the core oral microbiome
+#' (Griffen et al. 2011)
+#'
+#' * DB size: 366 species
+#' * Sequencing method: Full length 16S
+#' * Species definition: curated 16S clades. A clade that cannot separate several species
+#'   (for example *Streptococcus mitis pneumoniae infantis oralis*) counts for each of them.
+#'
+#' **Zhu**: oral metagenome-assembled genomes (Zhu et al. 2022)
+#'
+#' * DB size: 246 species (the named NCBI species among its 3,589 species-level genome bins)
+#' * Samples size: 4,154 oral metagenomes, 56,213 genomes
+#' * Sequencing method: Shotgun
+#' * Species definition: species-level genome bins (95% average nucleotide identity), named
+#'   with the authors' NCBI classification
+#'
+#' **HROM**: Human Reference Oral Microbiome (bioRxiv preprint, 2025)
+#'
+#' * DB size: 453 species
+#' * Sequencing method: Shotgun (metagenome-assembled genomes plus isolate genomes)
+#' * Species definition: GTDB species, translated to NCBI names
+#'
+#' **OGC**: Oral Gene Catalog, hs_8.4_oral (8.4 million genes, 853 metagenomic species)
+#'
+#' * DB size: 354 species
+#' * Samples size: 689 oral metagenomes, plus genomes from HOMD
+#' * Sequencing method: Shotgun
+#' * Species definition: metagenomic species pan-genomes (MSPs) named with GTDB r232,
+#'   translated to NCBI names
 #'
 #' **Combined eHOMD + OES databases**
 #'
@@ -58,19 +88,19 @@
 #'
 #' **eHOMD_OES**: eHOMD and OES combined
 #'
-#' * DB size: 525 taxa
+#' * DB size: 497 species
 #' * Built from: merging OES and eHOMD.
 #' * Status: Healthy and diseases
 #'
 #' **eHOMD_OES_oral**: mainly oral microbes
 #'
-#' * DB size: 504 taxa
+#' * DB size: 476 species
 #' * Built from: `eHOMD_OES` minus the 21 generalists whose main niche is not the mouth
 #' * Status: Healthy and diseases
 #'
 #' **eHOMD_OES_oropharyngeal**: microbes of the mouth and nasal passages
 #'
-#' * DB size: 517 taxa
+#' * DB size: 489 species
 #' * Built from: `eHOMD_OES` minus the 8 generalists whose main niche is the gut.
 #' * Status: Healthy and diseases
 #'
@@ -84,13 +114,14 @@
 #' * Prevalence of generalists: prevalence of at least 1% at 3 or more of the 5 body sites.
 #' * Niche: the body site where its prevalence is highest.
 #'
-#' @source The references for each database are given under Details. Names were taken from
-#' the NCBI Taxonomy database. Generalists were found with curatedMetagenomicData.
+#' @source The references for each database are given under Details. NCBI IDs, names and
+#' lineages come from the NCBI Taxonomy database. Generalists were found with
+#' curatedMetagenomicData.
 #'
 #' @examples
 #' data("Oral_db", package = "OraCol")
 #' names(Oral_db)
-#' sapply(Oral_db, nrow)   # number of taxa in each database
+#' sapply(Oral_db, nrow)   # number of species in each database
 #' head(Oral_db$HOMD)
 #'
 "Oral_db"
@@ -98,10 +129,10 @@
 
 #' OraCol's list of taxon names and their NCBI taxonomy IDs
 #'
-#' [OraCol()] uses this list to find the NCBI ID of any name that is not in the chosen oral
-#' database, so it never needs an internet connection. The list was built once by asking NCBI
-#' about every name in it, and can be extended with the script
-#' `data-raw/update_NCBI_lookup.R` in the package's GitHub repository.
+#' [OraCol()] uses this list to turn the species names of a table into NCBI taxonomy IDs,
+#' which it then compares with the IDs of the chosen oral database ([Oral_db]). Because the
+#' list ships with the package, no internet connection is needed. It was built with the
+#' script `data-raw/make_NCBI_lookup.R` in the package's GitHub repository.
 #'
 #' @format A data frame with one row per name and these columns:
 #' * `name`: the taxon name, cleaned the same way as `OraCol()` cleans row names
@@ -110,10 +141,16 @@
 #' * `ncbi_name`: the current NCBI scientific name for that ID. It differs from `name` when
 #'   the taxon has been renamed.
 #' * `rank`: the NCBI rank, for example `species` or `genus`.
-#' * `source`: where the name came from: TaxSEA's name list (only the names were used; every
-#'   ID comes from NCBI) or the oral samples of curatedMetagenomicData.
+#' * `source`: where the name came from:
+#'   * `TaxSEA name list`: TaxSEA's names. Only the names were used; their IDs come from NCBI.
+#'   * `curatedMetagenomicData`: every species in its tables (all studies and body sites),
+#'     under both its MetaPhlAn name and its current NCBI name. The IDs come from NCBI.
+#'   * `Oral_db <database>`: a species name from that oral database that was not yet in the
+#'     list, with the database's NCBI ID.
+#'   * A name that NCBI did not recognise but an oral database did is marked
+#'     `(ID from Oral_db <database>)`.
 #'
-#' @source NCBI Taxonomy, queried with the NCBI Datasets service.
+#' @source NCBI Taxonomy, queried with the NCBI Datasets and E-utilities services.
 #'
 #' @examples
 #' data("NCBI_lookup", package = "OraCol")

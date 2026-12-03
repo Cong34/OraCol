@@ -5,66 +5,101 @@
 \alias{Oral_db}
 \title{Oral reference databases used by OraCol}
 \format{
-A named list of seven data frames (\code{OES}, \code{mBodyMap}, \code{HOMD}, \code{eHOMD},
-\code{eHOMD_OES}, \code{eHOMD_OES_oropharyngeal}, \code{eHOMD_OES_oral}), each with one row per taxon
-and these columns:
+A named list of eleven data frames, one per database, each with one row per
+species and these columns:
 \itemize{
-\item \code{ncbi_id}: NCBI taxonomy ID.
-\item \code{name}: scientific name.
-\item \code{rank}: taxonomic rank, for example \code{species} or \code{genus}.
-\item \code{Taxa}: the name with underscores instead of spaces.
-\item \code{new_name}: the current NCBI scientific name of that ID.
-\item \code{old_names}: earlier names of the same taxon, separated by \verb{;}.
+\item \code{Source_ID}: the database's own ID for the taxon (HMT number, 16S accession, SGB,
+genome or MSP; \code{NA} if the database has none).
+\item \code{NCBI_ID}: NCBI taxonomy ID. \code{\link[=OraCol]{OraCol()}} calls a species oral when its NCBI ID is here.
+\item \code{Taxa}: the current NCBI name of that ID. \code{\link[=OraCol]{OraCol()}} uses it to name the oral species
+in its results.
+\item \code{Rank}: the NCBI rank, \code{species} or \verb{species group}.
+\item \code{NCBI_classification}: the NCBI lineage, written \verb{d__;p__;c__;o__;f__;g__;s__}.
+\item \code{Original_name}: the name the database itself used. When several of its names point to
+the same NCBI species, they are all kept, separated by \verb{;}.
 }
 }
 \source{
-The references for each database are given under Details. Names were taken from
-the NCBI Taxonomy database. Generalists were found with curatedMetagenomicData.
+The references for each database are given under Details. NCBI IDs, names and
+lineages come from the NCBI Taxonomy database. Generalists were found with
+curatedMetagenomicData.
 }
 \usage{
 data(Oral_db)
 }
 \description{
-The seven oral definitions that \code{\link[=OraCol]{OraCol()}} can use: four published oral databases
-(\code{HOMD}, \code{eHOMD}, \code{OES}, \code{mBodyMap}) and three that combine eHOMD and OES (\code{eHOMD_OES},
-\code{eHOMD_OES_oral}, \code{eHOMD_OES_oropharyngeal}). Each one lists the taxa that the database
-considers oral. \code{HOMD} is the default.
+The eleven oral definitions that \code{\link[=OraCol]{OraCol()}} can use: eight oral databases (\code{HOMD},
+\code{eHOMD}, \code{OES}, \code{mBodyMap}, \code{CORE}, \code{Zhu}, \code{HROM}, \code{OGC}) and three that combine eHOMD and
+OES (\code{eHOMD_OES}, \code{eHOMD_OES_oral}, \code{eHOMD_OES_oropharyngeal}). Each one lists the
+species that the database considers oral, with their NCBI taxonomy IDs. Only species
+are kept: taxa that a database could only place at genus level or higher are left out.
+\code{HOMD} is the default.
 }
 \details{
 \strong{HOMD}: Human Oral Microbiome Database (Chen et al. 2010)
 \itemize{
-\item DB size: 340 taxa
+\item DB size: 300 species
 \item Samples size: 33k 16S RNA clone
 \item Sequencing method: Full length 16S
 \item Species definition: 98.5\% 16S identity
-\item Status: Healthy and diseases
 }
 
 \strong{eHOMD}: expanded HOMD (Add Nasal) (Escapa et al. 2018)
 \itemize{
-\item DB size: 404 taxa
+\item DB size: 380 species
 \item Samples size: 44k 16S RNA clone
 \item Sequencing method: Full length 16S
 \item Species definition: 98.5\% 16S identity
-\item Status: Healthy and diseases
 }
 
 \strong{OES}: Oral Enrichment Score at 1\% (Manghi, 2025)
 \itemize{
-\item DB size: 305 taxa
+\item DB size: 305 species
 \item Samples size: 857 metagenomic sample
 \item Sequencing method: Shotgun
 \item Species definition: 1\% threshold prevalence
-\item Status: Healthy and diseases
 }
 
 \strong{mBodyMap}: mBodyMap_Oral Healthy (Jin et al. 2022)
 \itemize{
-\item DB size: 351 taxa
+\item DB size: 349 species
 \item Samples size: 8077 samples
 \item Sequencing method: 16S + Shotgun
 \item Species definition: NCBI taxonomy (>=2 samples + 0.01\% RA)
-\item Status: Healthy
+}
+
+\strong{CORE}: phylogenetically curated 16S database of the core oral microbiome
+(Griffen et al. 2011)
+\itemize{
+\item DB size: 366 species
+\item Sequencing method: Full length 16S
+\item Species definition: curated 16S clades. A clade that cannot separate several species
+(for example \emph{Streptococcus mitis pneumoniae infantis oralis}) counts for each of them.
+}
+
+\strong{Zhu}: oral metagenome-assembled genomes (Zhu et al. 2022)
+\itemize{
+\item DB size: 246 species (the named NCBI species among its 3,589 species-level genome bins)
+\item Samples size: 4,154 oral metagenomes, 56,213 genomes
+\item Sequencing method: Shotgun
+\item Species definition: species-level genome bins (95\% average nucleotide identity), named
+with the authors' NCBI classification
+}
+
+\strong{HROM}: Human Reference Oral Microbiome (bioRxiv preprint, 2025)
+\itemize{
+\item DB size: 453 species
+\item Sequencing method: Shotgun (metagenome-assembled genomes plus isolate genomes)
+\item Species definition: GTDB species, translated to NCBI names
+}
+
+\strong{OGC}: Oral Gene Catalog, hs_8.4_oral (8.4 million genes, 853 metagenomic species)
+\itemize{
+\item DB size: 354 species
+\item Samples size: 689 oral metagenomes, plus genomes from HOMD
+\item Sequencing method: Shotgun
+\item Species definition: metagenomic species pan-genomes (MSPs) named with GTDB r232,
+translated to NCBI names
 }
 
 \strong{Combined eHOMD + OES databases}
@@ -77,21 +112,21 @@ main niche is somewhere else (see \strong{How generalists were found} below).
 
 \strong{eHOMD_OES}: eHOMD and OES combined
 \itemize{
-\item DB size: 525 taxa
+\item DB size: 497 species
 \item Built from: merging OES and eHOMD.
 \item Status: Healthy and diseases
 }
 
 \strong{eHOMD_OES_oral}: mainly oral microbes
 \itemize{
-\item DB size: 504 taxa
+\item DB size: 476 species
 \item Built from: \code{eHOMD_OES} minus the 21 generalists whose main niche is not the mouth
 \item Status: Healthy and diseases
 }
 
 \strong{eHOMD_OES_oropharyngeal}: microbes of the mouth and nasal passages
 \itemize{
-\item DB size: 517 taxa
+\item DB size: 489 species
 \item Built from: \code{eHOMD_OES} minus the 8 generalists whose main niche is the gut.
 \item Status: Healthy and diseases
 }
@@ -110,7 +145,7 @@ using all its samples from five body sites: oral cavity (857), gut (21,030), nas
 \examples{
 data("Oral_db", package = "OraCol")
 names(Oral_db)
-sapply(Oral_db, nrow)   # number of taxa in each database
+sapply(Oral_db, nrow)   # number of species in each database
 head(Oral_db$HOMD)
 
 }

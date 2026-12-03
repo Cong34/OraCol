@@ -13,21 +13,29 @@ A data frame with one row per name and these columns:
 \item \code{ncbi_name}: the current NCBI scientific name for that ID. It differs from \code{name} when
 the taxon has been renamed.
 \item \code{rank}: the NCBI rank, for example \code{species} or \code{genus}.
-\item \code{source}: where the name came from: TaxSEA's name list (only the names were used; every
-ID comes from NCBI) or the oral samples of curatedMetagenomicData.
+\item \code{source}: where the name came from:
+\itemize{
+\item \verb{TaxSEA name list}: TaxSEA's names. Only the names were used; their IDs come from NCBI.
+\item \code{curatedMetagenomicData}: every species in its tables (all studies and body sites),
+under both its MetaPhlAn name and its current NCBI name. The IDs come from NCBI.
+\item \verb{Oral_db <database>}: a species name from that oral database that was not yet in the
+list, with the database's NCBI ID.
+\item A name that NCBI did not recognise but an oral database did is marked
+\verb{(ID from Oral_db <database>)}.
+}
 }
 }
 \source{
-NCBI Taxonomy, queried with the NCBI Datasets service.
+NCBI Taxonomy, queried with the NCBI Datasets and E-utilities services.
 }
 \usage{
 data(NCBI_lookup)
 }
 \description{
-\code{\link[=OraCol]{OraCol()}} uses this list to find the NCBI ID of any name that is not in the chosen oral
-database, so it never needs an internet connection. The list was built once by asking NCBI
-about every name in it, and can be extended with the script
-\code{data-raw/update_NCBI_lookup.R} in the package's GitHub repository.
+\code{\link[=OraCol]{OraCol()}} uses this list to turn the species names of a table into NCBI taxonomy IDs,
+which it then compares with the IDs of the chosen oral database (\link{Oral_db}). Because the
+list ships with the package, no internet connection is needed. It was built with the
+script \code{data-raw/make_NCBI_lookup.R} in the package's GitHub repository.
 }
 \examples{
 data("NCBI_lookup", package = "OraCol")
