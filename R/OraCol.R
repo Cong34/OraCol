@@ -15,8 +15,9 @@
 #                              one row per species, named with its NCBI name. Abundances are
 #                              relative to the WHOLE community, so column sums = fraction of
 #                              each gut sample that is oral.
-#     $species_table_oral_CLR  CLR values of oral species. Each sample is centred on its own 20
-#                              most abundant detected species, then the oral rows are kept.
+#     $species_table_oral_CLR  CLR values of oral species, calculated over the whole community
+#                              with clr_method "full" (standard CLR, the default) or "trimmed"
+#                              (each sample centred on its own 20 most abundant detected taxa).
 #     $Summary_table_species   One row per oral species: mean / median / SD / sum of relative
 #                              abundance, prevalence, mean and median CLR.
 #     $Summary_table_samples   One row per sample: oral relative abundance sum, oral CLR sum and
@@ -25,6 +26,7 @@
 #     $matching                Every input row: its NCBI ID, whether it counted as oral and the
 #                              name it has in the oral tables.
 #     $no_oral_samples         Samples with no oral species detected (same columns as above).
+#     $clr_method              The CLR method used: "full" or "trimmed".
 # Dependencies: none beyond R itself (stats and utils ship with R).
 ##############################################################################################
 ###################### Main function #########################################################
@@ -49,6 +51,9 @@
 #' @param remove_no_oral `FALSE` (default) keeps samples with no oral species detected in
 #'   `Summary_table_samples`. `TRUE` leaves them out. Either way, they are also listed in
 #'   `no_oral_samples`.
+#' @param clr_method How the CLR values are centred: `"full"` (default) is the standard CLR,
+#'   centred on all taxa in the table; `"trimmed"` centres each sample on its own 20 most
+#'   abundant detected taxa. See the section **CLR values**.
 #'
 #' @details
 #' OraCol works in five steps:
@@ -68,21 +73,40 @@
 #'    name from the oral database (its `Taxa` column), whatever name or ID the input used.
 #' 5. **Summaries** per species and per sample (see **Value**).
 #'
-#' CLR values are calculated over the whole community and then subset to the oral
-#' species. Each sample is centred on the mean log relative abundance of its own 20 most
-#' abundant detected species (all of them if fewer than 20 are detected), not on the mean
-#' of every species in the table. Zeros never enter this centre, so a sample that loses rare
-#' species (as low-diversity guts do) does not get higher oral CLR values for that reason
-#' alone. Zeros are handled by adding half the detection threshold, as a proportion (the
-#' default 0.001% gives 0.000005), so a sample's values do not depend on which other samples
-#' are in the table.
+#' The CLR values of step 4 are explained in the section **CLR values**.
 #'
-#' In a sample with no oral species detected, every oral species gets the same small
-#' negative CLR value. That value comes only from the non-oral species, so it carries
-#' no oral signal. Such samples are listed in `no_oral_samples`, and `remove_no_oral = TRUE`
-#' also leaves them out of `Summary_table_samples`. They always stay in
-#' `species_table_oral`, `species_table_oral_CLR` and the prevalence values in
+#' In a sample with no oral species detected, every oral species gets the same negative CLR
+#' value, the value of a zero in that sample. It reflects only the rest of the community, so
+#' it carries no oral signal. Such samples are listed in `no_oral_samples`, and
+#' `remove_no_oral = TRUE` also leaves them out of `Summary_table_samples`. They always stay
+#' in `species_table_oral`, `species_table_oral_CLR` and the prevalence values in
 #' `Summary_table_species`.
+#'
+#' @section CLR values:
+#' OraCol offers two centred log-ratio (CLR) methods, chosen with `clr_method`. Both are
+#' calculated over the whole community (every taxon in the table, after the detection
+#' threshold and after rows with the same NCBI ID are added together) and only then subset to
+#' the oral species. Both handle zeros the same way: half the detection threshold, as a
+#' proportion, is added to every relative abundance before the log (the default 0.001% gives
+#' 0.000005). They differ only in the centre, the value subtracted from every log abundance
+#' of a sample:
+#'
+#' * `"full"` (default): the standard CLR. The centre is the mean log abundance of every
+#'   taxon in the table, zeros included. In each sample, the CLR values of the whole
+#'   community add up to 0; the oral values alone do not. Because absent taxa count, the
+#'   values depend on which taxa the table lists: a sample in which many taxa are absent
+#'   (as in low-diversity guts) gets a lower centre, and so higher CLR values for the taxa
+#'   it does have.
+#' * `"trimmed"`: trimmed CLR. The centre is the mean log abundance of the sample's own 20
+#'   most abundant detected taxa (all of them if fewer than 20 are detected). It is not a
+#'   trimmed mean (which would drop the highest and lowest values): the reference is simply
+#'   each sample's top 20 detected taxa. Zeros and rarer taxa never enter the centre, so a
+#'   sample that loses rare species does not get higher oral CLR values for that reason
+#'   alone, and its values do not depend on the other samples or on absent taxa. They are
+#'   not comparable with the standard CLR of other tools.
+#'
+#' The method used is returned in `clr_method`. The CLR columns of `Summary_table_species`
+#' and `Summary_table_samples` use the same method.
 #'
 #' @section Oral definitions:
 #' * `"HOMD"`: Human Oral Microbiome Database (Chen et al. 2010). 300 species.
@@ -104,10 +128,11 @@
 #'
 #' [Oral_db] gives more details on each database and how the combined ones were built.
 #'
-#' @return A list with six elements:
+#' @return A list with seven elements:
 #' * `species_table_oral`: relative abundance (0 to 1) of the oral species in each sample,
 #'   one row per species, named with its current NCBI name.
-#' * `species_table_oral_CLR`: CLR values of the oral species, with the same rows.
+#' * `species_table_oral_CLR`: CLR values of the oral species, with the same rows,
+#'   calculated with the method in `clr_method`.
 #' * `Summary_table_species`: one row per oral species, sorted by prevalence.
 #' * `Summary_table_samples`: one row per sample, with the oral relative abundance,
 #'   richness and Shannon diversity. With `remove_no_oral = TRUE`, samples with no oral
@@ -116,6 +141,7 @@
 #'   as oral and, if so, its name in the results (`oral_name`).
 #' * `no_oral_samples`: the samples with no oral species detected, with the same columns
 #'   as `Summary_table_samples`. Empty if every sample has oral species.
+#' * `clr_method`: the CLR method used, `"full"` or `"trimmed"`.
 #'
 #' @examples
 #' # Example table shipped with the package: 420 species x 40 samples
@@ -134,14 +160,16 @@ OraCol <- function(species_table = NULL,
                                        "eHOMD_OES", "eHOMD_OES_oral", "eHOMD_OES_oropharyngeal"),
                    taxa_are_rows = TRUE,
                    detection_threshold = 0.001,
-                   remove_no_oral = FALSE) {
-  # First Define the Oral definition:
+                   remove_no_oral = FALSE,
+                   clr_method = c("full", "trimmed")) {
+  # First Define the Oral definition and the CLR method:
   oral_definition <- match.arg(oral_definition)
+  clr_method      <- match.arg(clr_method)
   # Load the oral databases and the NCBI name list that ship in the package's data/ folder.
   utils::data("Oral_db", package = "OraCol", envir = environment())
   utils::data("NCBI_lookup", package = "OraCol", envir = environment())
   Oral_taxa <- Oral_db[[oral_definition]]
-  message("Using oral definition: ", oral_definition)
+  message("Using oral definition: ", oral_definition, " | CLR method: ", clr_method)
 
   # Check basic conditions:
   if (is.null(species_table)) stop("`species_table` is required.")
@@ -253,23 +281,30 @@ OraCol <- function(species_table = NULL,
   species_table_oral <- rel_ab[is_oral, , drop = FALSE]
   rownames(species_table_oral) <- oral_names
 
-  ############## CLR transform the species table:  #############################
-  # Pseudocount: half the detection threshold, as a proportion (0.001% -> 0.000005).
-  # It stays the same whichever samples are in the table.
+  ############## CLR transform the whole community, then keep the oral rows: ####
+  # Zeros: half the detection threshold, as a proportion (0.001% -> 0.000005), is added to
+  # every relative abundance before the log. It stays the same whichever samples are in the table.
   pseudocount <- detection_threshold / 100 / 2
   log_ab <- log(rel_ab + pseudocount)
 
-  # Centre each sample on the mean log abundance of its own 20 most abundant detected
-  # species (all of them if fewer than 20 are detected), so zeros never enter the centre.
-  clr_centre <- sapply(seq_len(ncol(rel_ab)), function(j) {
-    x   <- rel_ab[, j]
-    top <- order(x, decreasing = TRUE)[seq_len(min(20, sum(x > 0)))]
-    mean(log_ab[top, j])
-  })
-  clr_full <- sweep(log_ab, 2, clr_centre, "-")
+  # The centre subtracted in each sample depends on clr_method:
+  #   "full"    : mean log abundance of every taxon in the table (standard CLR), so the CLR
+  #               values of the whole community add up to 0 in each sample.
+  #   "trimmed" : mean log abundance of the sample's own 20 most abundant detected taxa (all
+  #               of them if fewer than 20 are detected), so zeros never enter the centre.
+  if (clr_method == "full") {
+    clr_centre <- colMeans(log_ab)
+  } else {
+    clr_centre <- sapply(seq_len(ncol(rel_ab)), function(j) {
+      x   <- rel_ab[, j]
+      top <- order(x, decreasing = TRUE)[seq_len(min(20, sum(x > 0)))]
+      mean(log_ab[top, j])
+    })
+  }
+  clr_all_taxa <- sweep(log_ab, 2, clr_centre, "-")
 
   # Build the Oral centered log transformed table
-  species_table_oral_CLR <- clr_full[is_oral, , drop = FALSE]
+  species_table_oral_CLR <- clr_all_taxa[is_oral, , drop = FALSE]
   rownames(species_table_oral_CLR) <- oral_names
 
   ###############################################################################
@@ -359,7 +394,8 @@ OraCol <- function(species_table = NULL,
                         "Summary_table_species" = Summary_table_species,
                         "Summary_table_samples" = Summary_table_samples,
                         "matching" = matching,
-                        "no_oral_samples" = no_oral_samples)
+                        "no_oral_samples" = no_oral_samples,
+                        "clr_method" = clr_method)
   return(results_object)
 }
 

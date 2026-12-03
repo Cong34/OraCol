@@ -91,34 +91,59 @@ check("species summary: mean, median, sum and SD of relative abundance",
         same(spp$Sum_RA, c(1.05, 0.35)) &&
         same(spp$SD_RA, c(sd(c(0.30, 0.25, 0.50)), sd(c(0.10, 0.25, 0)))))
 
-# CLR: pseudocount = half the detection threshold = 0.001 / 100 / 2.
-# Each sample is centred on the mean log of its 20 most abundant detected species. Every
-# toy sample has fewer than 20, so the centre is the mean over its detected species.
-pc  <- 0.001 / 100 / 2
-clr <- function(x) log(x + pc) - mean(log(x[x > 0] + pc))
-expected_clr <- cbind(S1 = clr(c(0.10, 0.30, 0.60, 0))[1:2],
-                      S2 = clr(c(0.25, 0.25, 0.25, 0.25))[1:2],    # all equal, so 0
-                      S3 = clr(c(0, 0.50, 0, 0.50))[1:2])
-rownames(expected_clr) <- c("Streptococcus mitis", "Rothia mucilaginosa")
-check("CLR values (whole-community CLR, then the oral rows)",
+# ---- CLR, two methods ----
+# Both take log(relative abundance + pseudocount) over all 4 species, then keep the oral rows.
+# Pseudocount = half the detection threshold = 0.001 / 100 / 2. Only the centre differs.
+pc     <- 0.001 / 100 / 2
+toy_ra <- cbind(S1 = c(0.10, 0.30, 0.60, 0), S2 = c(0.25, 0.25, 0.25, 0.25), S3 = c(0, 0.50, 0, 0.50))
+# "full" (default): the centre is the mean log of EVERY species in the table, zeros included.
+clr_full    <- function(x) log(x + pc) - mean(log(x + pc))
+# "trimmed": the centre is the mean log of the sample's 20 most abundant DETECTED species.
+# Every toy sample has fewer than 20, so it is the mean over its detected species.
+clr_trimmed <- function(x) log(x + pc) - mean(log(x[x > 0] + pc))
+oral_rows   <- function(m) {                  # keep rows 1-2 (the oral species), named as OraCol names them
+  m <- m[1:2, , drop = FALSE]
+  rownames(m) <- c("Streptococcus mitis", "Rothia mucilaginosa")
+  m
+}
+expected_clr  <- oral_rows(apply(toy_ra, 2, clr_full))
+expected_trim <- oral_rows(apply(toy_ra, 2, clr_trimmed))
+res_trim      <- run(toy, clr_method = "trimmed")
+
+check("full CLR by default (whole-community CLR, then the oral rows)",
       same(res$species_table_oral_CLR, expected_clr))
+check("trimmed CLR with clr_method = \"trimmed\"",
+      same(res_trim$species_table_oral_CLR, expected_trim))
 check("oral CLR sum and mean per sample, and mean CLR per species",
       same(smp$Oral_CLR_sum, unname(colSums(expected_clr))) &&
         same(smp$Oral_CLR_mean, unname(colMeans(expected_clr))) &&
         same(spp$Mean_CLR, unname(rowMeans(expected_clr))[2:1]))
+check("the CLR method used is returned in clr_method",
+      identical(res$clr_method, "full") && identical(res_trim$clr_method, "trimmed"))
 
-# Species that are absent everywhere must not move the CLR (the problem the new centre fixes).
+# Full CLR: in each sample, the values of the whole community add up to 0. With only the two
+# oral species in the table, the oral table is the whole community. (In the 4-species toy,
+# the oral values alone are not expected to add up to 0.)
+check("full CLR: the whole community's values add up to 0 in each sample",
+      all(abs(colSums(run(toy[1:2, ])$species_table_oral_CLR)) < 1e-10))
+
+# Species that are absent everywhere are still part of the table: full CLR counts their zeros
+# (they lower the centre), trimmed CLR ignores them (the problem it was made for).
 padded <- rbind(toy, matrix(0, 10, 3, dimnames = list(paste0("Absent_sp_", 1:10), colnames(toy))))
-check("adding species that are absent everywhere does not change the CLR",
-      same(run(padded)$species_table_oral_CLR, res$species_table_oral_CLR))
+check("full CLR: species absent everywhere count in the centre",
+      same(run(padded)$species_table_oral_CLR,
+           oral_rows(apply(rbind(toy_ra, matrix(0, 10, 3)), 2, clr_full))))
+check("trimmed CLR: adding species that are absent everywhere does not change it",
+      same(run(padded, clr_method = "trimmed")$species_table_oral_CLR, res_trim$species_table_oral_CLR))
 
-# 25 species in one sample: the centre uses only the 20 most abundant (25 down to 6).
+# Trimmed CLR with 25 species in one sample: the centre uses only the 20 most abundant (25 to 6).
 big <- matrix(c(25, 1, 24:2), ncol = 1,
               dimnames = list(c("Streptococcus_mitis", "Rothia_mucilaginosa", paste0("Other_sp_", 1:23)), "S1"))
 ra_big <- big[, 1] / sum(big)
 centre <- mean(log(sort(ra_big, decreasing = TRUE)[1:20] + pc))
-check("with more than 20 species detected, the centre uses the 20 most abundant",
-      same(unname(run(big)$species_table_oral_CLR[, 1]), unname(log(ra_big[1:2] + pc) - centre)))
+check("trimmed CLR: with more than 20 species detected, the centre uses the 20 most abundant",
+      same(unname(run(big, clr_method = "trimmed")$species_table_oral_CLR[, 1]),
+           unname(log(ra_big[1:2] + pc) - centre)))
 
 
 ###################### 3. Input formats and errors ###########################################
@@ -146,6 +171,7 @@ check("NA values -> error",                      grepl("NA values", error_of(run
 check("negative values -> error",                grepl("negative", error_of(run(toy_neg))))
 check("every sample empty -> error",             grepl("All samples", error_of(suppressWarnings(run(toy * 0)))))
 check("unknown oral_definition -> error",        grepl("should be one of", error_of(run(toy, oral_definition = "XYZ"))))
+check("unknown clr_method -> error",             grepl("should be one of", error_of(run(toy, clr_method = "median"))))
 check("no oral species at all -> error",         grepl("No taxa", error_of(run(toy[3:4, ]))))
 
 
@@ -250,10 +276,10 @@ check("remove_no_oral that is not TRUE or FALSE -> error",
 
 ###################### 7. Output structure ###################################################
 cat("\n== 7. Output structure ==\n")
-check("the result has the 6 expected parts",
+check("the result has the 7 expected parts",
       identical(names(res), c("species_table_oral", "species_table_oral_CLR",
                               "Summary_table_species", "Summary_table_samples", "matching",
-                              "no_oral_samples")))
+                              "no_oral_samples", "clr_method")))
 check("Summary_table_samples has the expected columns, one row per sample",
       identical(names(smp), c("Sample", "Oral_RA_sum", "Oral_CLR_sum", "Oral_CLR_mean", "Oral_richness",
                               "Oral_shannon", "Total_richness", "Total_shannon")) &&
@@ -286,6 +312,9 @@ check("each oral species appears once, even where two input rows share its NCBI 
 for (definition in definitions)
   check(paste0("runs with oral_definition = \"", definition, "\" and finds oral species"),
         any(run(example, oral_definition = definition)$matching$is_oral))
+for (method in c("full", "trimmed"))
+  check(paste0("clr_method = \"", method, "\" gives finite CLR values for the example data"),
+        all(is.finite(run(example, clr_method = method)$species_table_oral_CLR)))
 
 
 ###################### Summary ###############################################################

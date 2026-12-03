@@ -10,7 +10,8 @@ OraCol(
     "eHOMD_OES", "eHOMD_OES_oral", "eHOMD_OES_oropharyngeal"),
   taxa_are_rows = TRUE,
   detection_threshold = 0.001,
-  remove_no_oral = FALSE
+  remove_no_oral = FALSE,
+  clr_method = c("full", "trimmed")
 )
 }
 \arguments{
@@ -33,13 +34,18 @@ of it is also the pseudocount for the CLR values.}
 \item{remove_no_oral}{\code{FALSE} (default) keeps samples with no oral species detected in
 \code{Summary_table_samples}. \code{TRUE} leaves them out. Either way, they are also listed in
 \code{no_oral_samples}.}
+
+\item{clr_method}{How the CLR values are centred: \code{"full"} (default) is the standard CLR,
+centred on all taxa in the table; \code{"trimmed"} centres each sample on its own 20 most
+abundant detected taxa. See the section \strong{CLR values}.}
 }
 \value{
-A list with six elements:
+A list with seven elements:
 \itemize{
 \item \code{species_table_oral}: relative abundance (0 to 1) of the oral species in each sample,
 one row per species, named with its current NCBI name.
-\item \code{species_table_oral_CLR}: CLR values of the oral species, with the same rows.
+\item \code{species_table_oral_CLR}: CLR values of the oral species, with the same rows,
+calculated with the method in \code{clr_method}.
 \item \code{Summary_table_species}: one row per oral species, sorted by prevalence.
 \item \code{Summary_table_samples}: one row per sample, with the oral relative abundance,
 richness and Shannon diversity. With \code{remove_no_oral = TRUE}, samples with no oral
@@ -48,6 +54,7 @@ species detected are left out.
 as oral and, if so, its name in the results (\code{oral_name}).
 \item \code{no_oral_samples}: the samples with no oral species detected, with the same columns
 as \code{Summary_table_samples}. Empty if every sample has oral species.
+\item \code{clr_method}: the CLR method used, \code{"full"} or \code{"trimmed"}.
 }
 }
 \description{
@@ -74,22 +81,44 @@ name from the oral database (its \code{Taxa} column), whatever name or ID the in
 \item \strong{Summaries} per species and per sample (see \strong{Value}).
 }
 
-CLR values are calculated over the whole community and then subset to the oral
-species. Each sample is centred on the mean log relative abundance of its own 20 most
-abundant detected species (all of them if fewer than 20 are detected), not on the mean
-of every species in the table. Zeros never enter this centre, so a sample that loses rare
-species (as low-diversity guts do) does not get higher oral CLR values for that reason
-alone. Zeros are handled by adding half the detection threshold, as a proportion (the
-default 0.001\% gives 0.000005), so a sample's values do not depend on which other samples
-are in the table.
+The CLR values of step 4 are explained in the section \strong{CLR values}.
 
-In a sample with no oral species detected, every oral species gets the same small
-negative CLR value. That value comes only from the non-oral species, so it carries
-no oral signal. Such samples are listed in \code{no_oral_samples}, and \code{remove_no_oral = TRUE}
-also leaves them out of \code{Summary_table_samples}. They always stay in
-\code{species_table_oral}, \code{species_table_oral_CLR} and the prevalence values in
+In a sample with no oral species detected, every oral species gets the same negative CLR
+value, the value of a zero in that sample. It reflects only the rest of the community, so
+it carries no oral signal. Such samples are listed in \code{no_oral_samples}, and
+\code{remove_no_oral = TRUE} also leaves them out of \code{Summary_table_samples}. They always stay
+in \code{species_table_oral}, \code{species_table_oral_CLR} and the prevalence values in
 \code{Summary_table_species}.
 }
+\section{CLR values}{
+
+OraCol offers two centred log-ratio (CLR) methods, chosen with \code{clr_method}. Both are
+calculated over the whole community (every taxon in the table, after the detection
+threshold and after rows with the same NCBI ID are added together) and only then subset to
+the oral species. Both handle zeros the same way: half the detection threshold, as a
+proportion, is added to every relative abundance before the log (the default 0.001\% gives
+0.000005). They differ only in the centre, the value subtracted from every log abundance
+of a sample:
+\itemize{
+\item \code{"full"} (default): the standard CLR. The centre is the mean log abundance of every
+taxon in the table, zeros included. In each sample, the CLR values of the whole
+community add up to 0; the oral values alone do not. Because absent taxa count, the
+values depend on which taxa the table lists: a sample in which many taxa are absent
+(as in low-diversity guts) gets a lower centre, and so higher CLR values for the taxa
+it does have.
+\item \code{"trimmed"}: trimmed CLR. The centre is the mean log abundance of the sample's own 20
+most abundant detected taxa (all of them if fewer than 20 are detected). It is not a
+trimmed mean (which would drop the highest and lowest values): the reference is simply
+each sample's top 20 detected taxa. Zeros and rarer taxa never enter the centre, so a
+sample that loses rare species does not get higher oral CLR values for that reason
+alone, and its values do not depend on the other samples or on absent taxa. They are
+not comparable with the standard CLR of other tools.
+}
+
+The method used is returned in \code{clr_method}. The CLR columns of \code{Summary_table_species}
+and \code{Summary_table_samples} use the same method.
+}
+
 \section{Oral definitions}{
 
 \itemize{
