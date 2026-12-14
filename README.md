@@ -52,22 +52,37 @@ is needed. A name found in neither counts as not oral; these names are shown in 
 |---|---|---|
 | `"HOMD"` | Human Oral Microbiome Database | Chen et al. 2010 |
 | `"eHOMD"` | expanded HOMD (Add Nasal) | Escapa et al. 2018 |
-| `"OES"` | Oral Enrichment Score at 1% | Manghi, 2025 |
+| `"OES"` | Oral Enrichment Score at 1% | Manghi et al. 2025 |
 | `"mBodyMap"` | mBodyMap_Oral Healthy | Jin et al. 2022 |
+| `"CORE"` | CORE oral database | Chen et al. 2010 |
+| `"Zhu"` | Human Oral Genome Database | Zhu et al. 2022 |
+| `"HROM"` | Oral Enrichment Score at 1% | Cha et al. 2025 |
+| `"OGC"` | Oral Gene catalog | Le Chatelier et al. 2025 (zenodo) |
+
+# Oral combination database: 
+| `oral_definition` | Curation methods |
+|---|---|
+| `"eHOMD_OES"` | 	Combination of eHOMD and OES |
+| `"eHOMD_OES_oral"` | 	Combination of eHOMD and OES remove all generalists |
+| `"eHOMD_OES_oropharyngeal"` | Combination of eHOMD and OES remove all gut generalists |
 
 ## More Details: 
-| Oral_db | DB size | Samples size | Sequencing method | Species definition | Status |
+| Oral_db | DB size | Samples size | Sampling method | Species definition | Status |
 |---|---|---|---|---|---|
-| HOMD | 340 taxa | 33k 16S RNA clone | Full length 16S | 98.5% 16S identity | Healthy and diseases |
-| eHOMD | 404 taxa | 44k 16S RNA clone | Full length 16S | 98.5% 16S identity | Healthy and diseases |
+| HOMD | 340 taxa | 33k 16S RNA clone | Full length 16S + culture isolates | 98.5% 16S identity | Healthy and diseases |
+| eHOMD | 404 taxa | 44k 16S RNA clone | Full length 16S + culture isolates| 98.5% 16S identity | Healthy and diseases |
 | OES | 305 taxa | 857 metagenomic sample | Shotgun | 1% threshold prevalence | Healthy and diseases |
 | mBodyMap | 351 taxa | 8077 samples | 16S + Shotgun | NCBI taxonomy (>=2 samples + 0.01% RA) | Healthy |
+| CORE | 366 taxa | 3131 GenBank 16S sequences from 9 Oral surveys | 16S rDNA | 98% 16S identity | Healthy and diseases |
+| Zhu | 246 taxa | ~4,100 Saliva shotgun samples from China | Shotgun | ≥95% ANI over ≥30% coverage = 1 SGB | Healthy and diseases |
+| HROM | 453 taxa | 7,956 public shotgun samples from 21 countries | Shotgun | ≥95% ANI over ≥30% coverage = 1 species | Healthy and diseases |
+| OGC | 354 taxa | Genes from 1,505 HOMD genomes, fungal genomes and 689 assembled oral metagenomes | Gene catalog | if >50% of genes match a genome at ≥95%. | Healthy and disease |
 
 The databases ship with the package, so you can look at exactly which taxa each one contains:
 
 ```r
 data("Oral_db", package = "OraCol")
-names(Oral_db)       # "OES" "mBodyMap" "HOMD" "eHOMD"
+names(Oral_db)       # For example: "OES" "mBodyMap" "HOMD" "eHOMD"
 ?Oral_db             # description of the columns
 ```
 
