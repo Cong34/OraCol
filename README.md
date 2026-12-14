@@ -59,7 +59,7 @@ is needed. A name found in neither counts as not oral; these names are shown in 
 | `"HROM"` | Oral Enrichment Score at 1% | Cha et al. 2025 |
 | `"OGC"` | Oral Gene catalog | Le Chatelier et al. 2025 (zenodo) |
 
-# Oral combination database: 
+## Oral combination database: 
 | `oral_definition` | Curation methods |
 |---|---|
 | `"eHOMD_OES"` | 	Combination of eHOMD and OES |
